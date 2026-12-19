@@ -1,0 +1,110 @@
+"use strict";
+
+// Render four bars once. The browser's audio clock keeps the loop in time.
+const pieces = [
+  { bpm: 96, bass: [45, 41, 48, 43], melody: [72, 76, 79, 83, 81, 76, 74, 69] },
+  { bpm: 80, bass: [38, 41, 45, 43], melody: [69, 72, 76, 77, 74, 72, 67, 65] },
+  { bpm: 120, bass: [48, 45, 43, 41], melody: [76, 79, 81, 84, 83, 79, 76, 72] },
+];
+const toggle = document.getElementById("toggle");
+const loop = document.getElementById("loop");
+const level = document.getElementById("level");
+const feedback = document.getElementById("feedback");
+let context;
+let gain;
+let source;
+let current;
+
+function render(piece) {
+  const rate = 24000;
+  const step = 30 / piece.bpm;
+  const buffer = context.createBuffer(1, Math.round(32 * step * rate), rate);
+  const samples = buffer.getChannelData(0);
+
+  function note(index, midi, length, volume, drum = false) {
+    const start = Math.round(index * step * rate);
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    const frames = Math.round(length * step * rate);
+    for (let i = 0; i < frames; i++) {
+      const t = i / rate;
+      const phase = 2 * Math.PI * frequency * t + (drum ? 13 * (1 - Math.exp(-50 * t)) : 0);
+      const envelope = Math.min(1, t * 225) * (1 - i / frames) ** 3;
+      samples[(start + i) % samples.length] += volume * Math.sin(phase) * envelope;
+    }
+  }
+
+  piece.bass.forEach((bass, bar) => {
+    const start = bar * 8;
+    for (const beat of [0, 2, 4, 6]) note(start + beat, 34, 1, .32, true);
+    for (const beat of [0, 3, 5]) note(start + beat, bass, 2, .28);
+    for (const beat of [1, 2, 4, 7]) {
+      const pitch = piece.melody[(beat + bar * 2) % 8];
+      note(start + beat, pitch, 3, .17);
+      note(start + beat + 1.5, pitch, 2, .045);
+    }
+  });
+  return buffer;
+}
+
+function volume() {
+  const value = Number(level.value);
+  document.getElementById("percent").textContent = value + "%";
+  level.setAttribute("aria-valuetext", value + "%");
+  if (gain) gain.gain.setTargetAtTime(value / 100, context.currentTime, .02);
+}
+
+function selectLoop() {
+  const next = context.createBufferSource();
+  next.buffer = render(pieces[loop.selectedIndex]);
+  next.loop = true;
+  next.connect(gain);
+  if (source) {
+    source.stop();
+    source.disconnect();
+  }
+  source = next;
+  current = loop.selectedIndex;
+  source.start();
+}
+
+function syncState() {
+  const playing = context?.state === "running";
+  toggle.textContent = playing ? "Pause" : "Play";
+  document.querySelector(".record").classList.toggle("playing", playing);
+}
+
+toggle.addEventListener("click", async () => {
+  toggle.disabled = true;
+  try {
+    feedback.textContent = "";
+    if (!context) {
+      context = new AudioContext();
+      context.addEventListener("statechange", syncState);
+      gain = context.createGain();
+      gain.gain.value = Number(level.value) / 100;
+      gain.connect(context.destination);
+    } else if (context.state === "running") {
+      await context.suspend();
+      return;
+    }
+    await context.resume();
+    if (current !== loop.selectedIndex) selectLoop();
+  } catch {
+    feedback.textContent = "Audio could not start. Check sound permissions and try again.";
+  } finally {
+    toggle.disabled = false;
+    syncState();
+  }
+});
+
+loop.addEventListener("change", () => {
+  if (context?.state === "running") selectLoop();
+});
+level.addEventListener("input", volume);
+window.addEventListener("pagehide", () => context?.suspend());
+if (window.AudioContext) {
+  toggle.disabled = loop.disabled = level.disabled = false;
+  volume();
+} else {
+  feedback.textContent = "This browser does not support Web Audio. Try one of the demos below.";
+}

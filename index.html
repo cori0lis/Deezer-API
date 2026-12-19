@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Listen to three original synth loops in your browser. Try four Deezer JavaScript SDK examples for playback, music search and library browsing.">
+  <title>Listening Room · Deezer player examples</title>
+  <link rel="icon" href="record.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio.css">
+  <script defer src="loops.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img width="35" height="35" src="record.svg" alt="">Listening Room</div>
+    <a href="#examples">Deezer demos <span aria-hidden="true">↓</span></a>
+  </header>
+  <main>
+    <section class="deck" aria-labelledby="heading">
+      <div class="record" aria-hidden="true"><div class="disc"><div class="label"></div></div></div>
+      <div class="panel">
+        <p class="overline">Browser synth &nbsp; / &nbsp; Local playback</p>
+        <h1 id="heading">Sound check<span>.</span></h1>
+        <p>Pick a loop. Your browser makes every sound. No sign-in or streaming needed.</p>
+        <noscript>Enable JavaScript to play the synth.</noscript>
+        <div class="transport">
+          <button id="toggle" class="primary" disabled>Play</button>
+          <select id="loop" aria-label="Choose a loop" disabled>
+            <option value="0">Night train · 96 BPM</option>
+            <option value="1">Afterglow · 80 BPM</option>
+            <option value="2">Headlights · 120 BPM</option>
+          </select>
+        </div>
+        <div class="volume">
+          <label for="level">Volume</label>
+          <input type="range" min="0" max="100" value="35" id="level" disabled>
+          <span id="percent">35%</span>
+        </div>
+        <p role="status" id="feedback"></p>
+      </div>
+    </section>
+    <section id="examples" aria-labelledby="demos">
+      <h2 id="demos">Deezer demos</h2>
+      <p>These examples load the Deezer SDK. Live playback requires a registered app ID and an eligible account.</p>
+      <nav class="demos" aria-label="Player examples">
+        <a href="deezer-light/index.html"><span class="code">01</span><strong>Deezer Light</strong><span>Search music and browse your library</span></a>
+        <a href="basic-custom-player/index.html"><span class="code">02</span><strong>Custom player</strong><span>Try catalog requests and album covers</span></a>
+        <a href="player_basic.html"><span class="code">03</span><strong>Embedded player</strong><span>Control playback and watch SDK events</span></a>
+        <a href="player_invisible.html"><span class="code">04</span><strong>Invisible player</strong><span>Test controls without a player widget</span></a>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

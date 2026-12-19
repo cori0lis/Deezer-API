@@ -3,28 +3,29 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
-		<meta name="viewport" content="width=device-width" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta charset="utf-8">
-		<link rel="shortcut icon" href="https://www.deezer.com/favicon.ico" type="image/x-icon" />
-		<link rel="icon" href="https://www.deezer.com/favicon.ico" type="image/x-icon" />
+		<meta name="description" content="Browse your Deezer library, search for songs and play tracks with keyboard controls.">
+		<link rel="icon" href="../record.svg" type="image/svg+xml">
 		<link href="styles.css" rel="stylesheet">
-		<link href="img/sprite.css" rel="stylesheet">
 
 		<title>Deezer Light</title>
 	</head>
 <body class="app">
+	<a class="skip" href="#content">Skip playback controls</a>
+	<nav class="home" aria-label="Demos"><a href="../index.html"><img src="../record.svg" alt="" width="32" height="32"> Listening Room</a><span>Deezer Light</span></nav>
 	<header id="header">
 		<div id="controls">
 			<div id="controls_inner">
-				<button class="ctn_btn sprite btn_prev" id="previous" aria-label="Previous" disabled></button>
-				<button class="ctn_btn sprite btn_play" id="play" aria-label="Play" disabled></button>
-				<button class="ctn_btn sprite btn_pause" id="pause" aria-label="Pause" disabled hidden></button>
-				<button class="ctn_btn sprite btn_next" id="next" aria-label="Next" disabled></button>
+				<button class="ctn_btn" id="previous" aria-label="Previous" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h3v14H5zM19 5 9 12l10 7z"/></svg></button>
+				<button class="ctn_btn" id="play" aria-label="Play" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></svg></button>
+				<button class="ctn_btn" id="pause" aria-label="Pause" disabled hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h5v14H5zM14 5h5v14h-5z"/></svg></button>
+				<button class="ctn_btn" id="next" aria-label="Next" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM5 5v14l10-7z"/></svg></button>
 			</div>
 		</div>
 
 		<div id="playing">
-			<div id="playing_meta">
+			<div id="playing_meta" aria-live="polite" aria-atomic="true">
 				<div id="playing_author"><a id="artist_link" class="meta_link" href="https://www.deezer.com/">Deezer</a>&nbsp;</div>
 				<div id="playing_title"><a id="track_link" class="meta_link"></a>&nbsp;</div>
 			</div>
@@ -38,8 +39,8 @@
 			</div>
 		</div>
 
-		<div id="search">
-			<input type="search" placeholder="Artist, album, track" aria-label="Search music" id="search_input" disabled>
+		<div id="search" role="search">
+			<input type="search" placeholder="Artist, album, track" aria-label="Search music" id="search_input" maxlength="120" disabled>
 		</div>
 
 		<div id="cover">
@@ -48,7 +49,7 @@
 	</header>
 
 	<div id="wrapper" class="layoutWrapper">
-		<main id="content">
+		<main id="content" tabindex="-1">
 			<nav id="menu" aria-label="Library">
 				<a href="#/playlists" class="link_tabs">My playlists</a>
 				<a href="#/albums" class="link_tabs">Albums</a>
@@ -57,14 +58,14 @@
 			</nav>
 			<h1 id="page-title" tabindex="-1">Deezer Light</h1>
 			<div id="view">
-				<div class="loader"><div class="loader_content">Loading…</div></div>
+				<div class="loader"><div class="loader_content">Connecting to Deezer…</div></div>
 			</div>
 
 		</main>
 	</div>
 
 	<div id="dz-root"></div>
-	<script src="https://cdns-files.deezer.com/js/min/dz.js"></script>
-	<script src="controllers.js"></script>
+	<script defer src="https://cdns-files.deezer.com/js/min/dz.js"></script>
+	<script defer src="controllers.js"></script>
 </body>
 </html>

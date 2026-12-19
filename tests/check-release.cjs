@@ -40,12 +40,18 @@ function fakeSdk() {
       fn({ authResponse: true });
     },
     player: {
-      playAlbum() {},
+      playAlbum(albumId, play = true) {
+        window.loaded = [albumId, play];
+        if (play) events.player_position([30, 120]);
+      },
+      setVolume(volume) {
+        window.volume = volume;
+      },
       playTracks(ids) {
         if (ids[0] !== track.id) throw Error('Wrong track');
         events.current_track({ track });
         events.player_position([30, 120]);
-        events.player_play();
+        events.player_play?.();
       },
       seek(percent) {
         window.percent = percent;
@@ -53,6 +59,7 @@ function fakeSdk() {
     },
     api(request, done) {
       const [route, query] = request.split('?');
+      if (route === '/album/2962681') return done(album);
       if (route === '/user/me/albums') {
         return done({
           data: Array.from({ length: 80 }, (_, id) => ({
@@ -161,6 +168,66 @@ async function checkPlayer(page, covers) {
   console.log('Grid covers fetched before scrolling:', initial, 'after:', covers.size);
 }
 
+async function audit(page) {
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), page.url());
+    await page.evaluate(axe.source);
+    assert.deepEqual(
+      await page.evaluate(async () => (await axe.run()).violations.map(v => [v.id, v.nodes[0].target])),
+      [],
+      'Accessibility check at ' + width + ' on ' + page.url(),
+    );
+  }
+}
+
+async function checkSynth(page) {
+  await page.goto(new URL('index.html', root).href);
+  assert.equal(await page.locator('.demos a').count(), 4);
+  assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').every(
+    file => new URL(file.name).origin === location.origin,
+  )), true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('#level').press('Home');
+  assert.equal(await page.locator('#percent').textContent(), '0%');
+  await page.locator('#toggle').press('Enter');
+  await page.getByRole('button', { name: 'Pause' }).waitFor();
+  assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  for (const value of ['1', '2', '0']) {
+    await page.selectOption('#loop', value);
+    assert.equal(await page.evaluate(() => source.buffer.getChannelData(0).some(sample => sample !== 0)), true);
+  }
+  await page.locator('#toggle').press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  await audit(page);
+}
+
+async function checkControls(page, custom) {
+  await audit(page);
+  if (custom) {
+    assert.deepEqual(await page.evaluate(() => window.loaded), [2962681, false]);
+    await page.fill('#query', 'song & artist');
+    await page.locator('#query').press('Enter');
+    await page.locator('#results button').click();
+    assert.match(await page.locator('#status').textContent(), /Song/);
+    await page.locator('#cover').click();
+    await page.locator('#preview').waitFor();
+    await page.locator('#favorite').click();
+    assert.match(await page.locator('#library').textContent(), /Sign in/);
+  } else {
+    await page.getByRole('button', { name: 'Play Discovery' }).click();
+    assert.deepEqual(await page.evaluate(() => window.loaded), [302127, true]);
+    await page.locator('#clear').click();
+    assert.equal(await page.locator('#events').textContent(), '');
+  }
+  const seek = page.locator('#seek');
+  assert.equal(await seek.getAttribute('aria-valuetext'), '0:30 of 2:00');
+  await seek.press('End');
+  assert.equal(await page.evaluate(() => window.percent), 100);
+  await page.getByRole('button', { name: 'Volume 20%' }).click();
+  assert.equal(await page.evaluate(() => window.volume), 20);
+}
+
 async function check() {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -169,8 +236,10 @@ async function check() {
     const errors = [];
     page.setDefaultTimeout(5000);
     page.on('pageerror', (error) => errors.push(error.name));
+    let blockSdk = false;
     await page.route('**/*', (route) => {
       const url = new URL(route.request().url());
+      if (url.href === sdk && blockSdk) return route.abort();
       if (url.href === sdk)
         return route.fulfill({ contentType: 'text/javascript', body: '(' + fakeSdk + ')()' });
       if (url.origin === 'https://covers.test') {
@@ -188,6 +257,7 @@ async function check() {
       }
       return route.fulfill({ path: file });
     });
+    await checkSynth(page);
     for (const file of [
       'player_basic.html',
       'player_invisible.html',
@@ -210,10 +280,17 @@ async function check() {
         }, sdk),
         file + ': check channel.html',
       );
+      if (!file.includes('deezer-light')) await checkControls(page, file.includes('custom'));
       console.log(file, 'public ID and channel path OK');
     }
     await checkPlayer(page, covers);
+    blockSdk = true;
+    for (const file of ['player_basic.html', 'player_invisible.html', 'basic-custom-player/index.html', 'deezer-light/index.html']) {
+      await page.goto(new URL(file, root).href);
+      await page.getByRole('button', { name: /Retry|Reload/ }).waitFor();
+    }
     assert.deepEqual(errors, []);
+    console.log('Offline synth, accessible demos and blocked SDK checks passed.');
   } finally {
     await browser.close();
   }

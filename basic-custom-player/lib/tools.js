@@ -1,56 +1,115 @@
-function login() {
-    DZ.login(function (response) {
-        if (!response.authResponse) {
-            console.log('User cancelled login or did not fully authorize.');
+(() => {
+  "use strict";
+  const byId = id => document.getElementById(id);
+  const catalog = byId("catalog");
+  const results = byId("results");
+  const preview = byId("preview");
+  const library = byId("library");
+  const album = 2962681;
+  let request = 0;
+
+  // A newer catalog action owns the result area. Late callbacks have no effect.
+  function load(path, render) {
+    const id = ++request;
+    results.replaceChildren();
+    preview.hidden = true;
+    catalog.textContent = "Loading…";
+    const timer = setTimeout(() => {
+      if (request !== id) return;
+      request++;
+      catalog.textContent = "The request timed out. Try again.";
+    }, 10000);
+    try {
+      DZ.api(path, response => {
+        clearTimeout(timer);
+        if (request !== id) return;
+        try {
+          if (!response || response.error) throw new Error();
+          render(response);
+        } catch {
+          catalog.textContent = "No music available for this request. Try again.";
         }
-    }, { perms: 'manage_library' });
-}
+      });
+    } catch {
+      clearTimeout(timer);
+      catalog.textContent = "Catalog unavailable. Try again.";
+    }
+  }
 
-//SEARCH
-function search(term){
-    DZ.api('/search?q=' + encodeURIComponent(term), function(response){
-        console.log(response.data);
+  document.querySelector("form").addEventListener("submit", event => {
+    event.preventDefault();
+    const term = byId("query").value.trim();
+    if (!term) {
+      catalog.textContent = "Enter an artist or track.";
+      return;
+    }
+    load("/search?q=" + encodeURIComponent(term), response => {
+      const tracks = response.data.filter(track => track?.id && track.title).slice(0, 10);
+      catalog.textContent = tracks.length ? "Choose a track to play." : "No results. Try a different name.";
+      for (const track of tracks) {
+        const row = document.createElement("li");
+        const button = document.createElement("button");
+        button.textContent = [track.title, track.artist?.name].filter(Boolean).join(" · ");
+        button.addEventListener("click", () => DZ.player.playTracks([track.id], 0));
+        row.append(button);
+        results.append(row);
+      }
     });
-}
+  });
 
-//EDITORIAL
-function getEditoSelection(genreId){
-    DZ.api('/editorial/' + genreId + '/selection', function(response){
-        console.log(response);
-
-        //plays the first album of the retrieved selection
-        DZ.player.playAlbum(response.data[0].id);
+  byId("editorial").addEventListener("click", () => {
+    load("/editorial/3/selection", response => {
+      const pick = response.data[0];
+      if (!pick?.id) throw new Error();
+      catalog.textContent = pick.title || "Editorial pick";
+      DZ.player.playAlbum(pick.id);
     });
-}
+  });
 
-//ALBUMS
-function getAlbumInfo(albumId){
-    DZ.api('/album/' + albumId, function(response){
-        console.log(response);
+  byId("cover").addEventListener("click", () => {
+    load("/album/" + album, response => {
+      const url = new URL(response.cover);
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error();
+      url.searchParams.set("size", "big");
+      const id = request;
+      preview.onload = () => {
+        if (request !== id) return;
+        preview.hidden = false;
+        catalog.textContent = response.title || "Featured album";
+      };
+      preview.onerror = () => {
+        if (request === id) catalog.textContent = "Artwork unavailable.";
+      };
+      preview.src = url.href;
     });
-}
+  });
 
-function getAlbumCover(albumId) {
-    DZ.api('/album/' + albumId, function (response) {
-        console.log(response);
-        if (!response.cover) return;
-        const cover = new URL(response.cover);
-        cover.searchParams.set('size', 'small');
-        if (cover.protocol === 'https:') document.getElementById('preview').src = cover.href;
-    });
-}
+  byId("login").addEventListener("click", () => {
+    DZ.login(response => {
+      library.textContent = response?.authResponse ? "Signed in." : "Sign-in cancelled.";
+    }, { perms: "manage_library" });
+  });
 
-function favoriteAlbum(albumId) {
-    DZ.getLoginStatus(function (response) {
-        if (!response.authResponse || !response.authResponse.accessToken) {
-            console.log('Log in before saving an album.');
-            return;
-        }
-        DZ.api('/user/me/albums', 'POST', {
-            album_id: albumId,
-            access_token: response.authResponse.accessToken
-        }, function (result) {
-            console.log(result && !result.error ? 'Album saved.' : 'Unable to save album.');
-        });
+  const favorite = byId("favorite");
+  favorite.addEventListener("click", () => {
+    favorite.disabled = true;
+    library.textContent = "Checking access…";
+    DZ.getLoginStatus(response => {
+      const token = response?.authResponse?.accessToken;
+      if (!token) {
+        favorite.disabled = false;
+        library.textContent = "Sign in before saving an album.";
+        return;
+      }
+      library.textContent = "Saving…";
+      DZ.api("/user/me/albums", "POST", {
+        album_id: album,
+        access_token: token,
+      }, result => {
+        const saved = result && !result.error;
+        library.textContent = saved ? "Album saved." : "Could not save this album.";
+        favorite.disabled = Boolean(saved);
+      });
     });
-}
+  });
+})();

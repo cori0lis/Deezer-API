@@ -17,6 +17,8 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 	let currentTrack;
 	let duration = 0;
 	const requestTimeout = 10000;
+	let connectionTimer;
+	let connectionFailed = false;
 
 	function element(tag, className = '', text = '') {
 		const node = document.createElement(tag);
@@ -75,7 +77,10 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 		img.loading = lazy ? 'lazy' : 'eager';
 		img.decoding = 'async';
 		const url = imageUrl(item, !small);
-		if (url) img.src = url;
+		if (url) {
+			img.addEventListener('error', () => img.removeAttribute('src'), {once: true});
+			img.src = url;
+		}
 		return img;
 	}
 
@@ -218,7 +223,7 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 			if (request !== navigation) return;
 			setTitle(title);
 			if (content.childElementCount) view.replaceChildren(content);
-			else message('No results');
+			else message('No saved music here yet. Search for an artist, album or track.');
 		} catch {
 			if (request !== navigation) return;
 			setTitle('Music unavailable');
@@ -243,9 +248,15 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 			updateSearch();
 		}
 	});
+	document.querySelector('.skip').addEventListener('click', event => {
+		event.preventDefault();
+		byId('content').focus();
+	});
 	window.addEventListener('hashchange', navigate);
 
 	function onLogin(response) {
+		clearTimeout(connectionTimer);
+		if (connectionFailed) return;
 		if (!response?.authResponse) {
 			const connect = element('button', 'login_link', 'Connect with Deezer');
 			connect.addEventListener('click', () => DZ.login(onLogin, {scope: 'basic_access'}));
@@ -314,6 +325,7 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 	}
 
 	async function trackChanged({track}) {
+		if (!track?.id || !track.artist || !track.album) return;
 		currentTrack = track.id;
 		position(0, track.duration);
 		byId('artist_link').textContent = track.artist.name;
@@ -337,18 +349,25 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 		}
 	}
 
-	if (!window.DZ) {
-		message('Deezer is unavailable. ').append(retryButton('Reload', () => window.location.reload()));
-		return;
+	function unavailable() {
+		clearTimeout(connectionTimer);
+		connectionFailed = true;
+		message('Could not connect to Deezer. Check your network and app ID. ').append(retryButton('Reload', () => window.location.reload()));
 	}
+	if (!window.DZ) return unavailable();
 	byId('previous').addEventListener('click', () => DZ.player.prev ? DZ.player.prev() : DZ.player.previous());
 	for (const command of ['play', 'pause', 'next']) {
 		byId(command).addEventListener('click', () => DZ.player[command]());
 	}
-	DZ.init({appId: APP_ID, channelUrl: CHANNEL_URL, player: {}});
-	DZ.Event.subscribe('player_loaded', () => DZ.getLoginStatus(onLogin, {scope: 'basic_access'}));
-	DZ.Event.subscribe('player_play', () => setPlaying(true));
-	DZ.Event.subscribe('player_paused', () => setPlaying(false));
-	DZ.Event.subscribe('current_track', trackChanged);
-	DZ.Event.subscribe('player_position', ([elapsed, total]) => position(elapsed, total));
+	connectionTimer = setTimeout(unavailable, requestTimeout);
+	try {
+		DZ.init({appId: APP_ID, channelUrl: CHANNEL_URL, player: {}});
+		DZ.Event.subscribe('player_loaded', () => DZ.getLoginStatus(onLogin, {scope: 'basic_access'}));
+		DZ.Event.subscribe('player_play', () => setPlaying(true));
+		DZ.Event.subscribe('player_paused', () => setPlaying(false));
+		DZ.Event.subscribe('current_track', trackChanged);
+		DZ.Event.subscribe('player_position', ([elapsed, total]) => position(elapsed, total));
+	} catch {
+		unavailable();
+	}
 })();

@@ -1,17 +1,22 @@
 # Deezer player examples
 
-Four browser demos use the Deezer JavaScript SDK. Start with **Basic Custom Player** to see how a catalog request works. Open **Deezer Light** to explore a music library.
+[Listening Room](index.html) plays three original loops with Web Audio. Choose a loop and press **Play**.
+Your browser generates the audio locally. The home page makes no requests to external services.
+Turn on reduced motion to keep the record label still.
+
+Four linked demos use the Deezer JavaScript SDK. Open **Basic Custom Player** to try catalog requests.
+Open **Deezer Light** to explore a music library.
 
 | Example | What to try | Where to set the public app ID |
 | --- | --- | --- |
 | [Basic Custom Player](basic-custom-player/index.html) | Request an album cover or search the catalog. | Replace `YOUR_APP_ID` in the page. |
 | [Deezer Light](deezer-light/index.html) | Browse playlists, albums, artists and favorites after sign-in. | Set `APP_ID` in [controllers.js](deezer-light/controllers.js). |
-| [Basic player](player_basic.html) | Try the album, radio and volume controls. Watch the playback events. | Change `appId` in the page. |
-| [Invisible player](player_invisible.html) | Control playback with the page buttons and seek bar. | Change `appId` in the page. |
+| [Basic player](player_basic.html) | Try the album, radio and volume controls. Watch the playback events. | Change `data-app-id` in the page. |
+| [Invisible player](player_invisible.html) | Control playback with the page buttons and seek bar. | Change `data-app-id` in the page. |
 
 ## Run a demo
 
-The examples use static HTML, CSS and JavaScript. They need no package installation. The root has no index page.
+The examples use static HTML, CSS and JavaScript. They need no package installation. Open the root page to test playback without a Deezer account.
 
 For a **layout preview**, run this command from the repository root with Python 3.
 
@@ -19,8 +24,8 @@ For a **layout preview**, run this command from the repository root with Python 
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [Basic Custom Player](http://127.0.0.1:8000/basic-custom-player/) or [Deezer Light](http://127.0.0.1:8000/deezer-light/).
-The pages request the SDK from Deezer. A local HTTP preview only checks that the files load.
+Open [Listening Room](http://127.0.0.1:8000/), [Basic Custom Player](http://127.0.0.1:8000/basic-custom-player/) or [Deezer Light](http://127.0.0.1:8000/deezer-light/).
+Only the four SDK demos load code from Deezer. A local preview cannot verify account access.
 
 For **live playback and sign-in**, use an HTTPS site that matches your Deezer app registration.
 
@@ -32,7 +37,7 @@ For **live playback and sign-in**, use an HTTPS site that matches your Deezer ap
 ## Check the catalog request
 
 In Basic Custom Player, select **Get album cover**. A successful response displays the preview image.
-Select **Search** to inspect the results in the browser console.
+Enter an artist or track. Select **Search** and choose a result to play it.
 [tools.js](basic-custom-player/lib/tools.js) contains both requests.
 
 **Favorite album** changes the signed-in user's library. Skip it for a read-only check.
@@ -45,7 +50,7 @@ The slider reports elapsed time and total duration.
 
 [The check](tests/check-release.cjs) runs the pages in headless Chromium with a mock SDK.
 All page requests stay local. The check verifies the app IDs and adjacent channel files.
-It also tests mobile playback controls, keyboard seeking, delayed callbacks, retries and deferred artwork.
+It tests local audio generation, mobile controls, keyboard seeking, delayed callbacks, retries, blocked SDK requests and deferred artwork.
 Use Node.js 22 or later. Install test dependencies outside the published directory.
 
 ```sh
