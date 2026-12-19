@@ -282,9 +282,19 @@ h4 {
 					cursor: hand;
 				}
 
+.link_track, .login_link {
+	background: transparent;
+	color: #A5A5A5;
+	cursor: pointer;
+	font: inherit;
+	padding: 0;
+	text-align: left;
+}
 
+.link_track {
+	border: 0;
+}
 
-
-
-
-
+.album_cover_view img {
+	width: 100%;
+}
