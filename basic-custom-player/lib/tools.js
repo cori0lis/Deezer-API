@@ -9,11 +9,15 @@
   let request = 0;
 
   // A newer catalog action owns the result area. Late callbacks have no effect.
-  function load(path, render) {
-    const id = ++request;
+  function resetCatalog(message) {
     results.replaceChildren();
     preview.hidden = true;
-    catalog.textContent = "Loading…";
+    catalog.textContent = message;
+    return ++request;
+  }
+
+  function load(path, render) {
+    const id = resetCatalog("Loading…");
     const timer = setTimeout(() => {
       if (request !== id) return;
       request++;
@@ -39,10 +43,7 @@
   document.querySelector("form").addEventListener("submit", event => {
     event.preventDefault();
     const term = byId("query").value.trim();
-    if (!term) {
-      catalog.textContent = "Enter an artist or track.";
-      return;
-    }
+    if (!term) return resetCatalog("Enter an artist or track.");
     load("/search?q=" + encodeURIComponent(term), response => {
       const tracks = response.data.filter(track => track?.id && track.title).slice(0, 10);
       catalog.textContent = tracks.length ? "Choose a track to play." : "No results. Try a different name.";

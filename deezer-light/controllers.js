@@ -173,12 +173,12 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 			return 'Favorites';
 		}
 		const path = '/' + page + '/' + value;
-		const item = await api(path);
 		if (page === 'artist') {
-			const albums = await api(path + '/albums');
+			const [artist, albums] = await Promise.all([api(path), api(path + '/albums')]);
 			grid(content, 'album', albums.data);
-			return item.name;
+			return artist.name;
 		}
+		const item = await api(path);
 		const cover = element('div', 'album_cover_view');
 		const image = artwork(item);
 		cover.append(image);
@@ -238,12 +238,14 @@ const CHANNEL_URL = new URL('channel.html', window.location.href).href;
 		const query = search.value.trim();
 		window.location.hash = query ? '#/search/' + encodeURIComponent(query) : lastPage;
 	}
-	search.addEventListener('input', () => {
+	function scheduleSearch(event) {
 		clearTimeout(searchTimer);
-		searchTimer = setTimeout(updateSearch, 250);
-	});
+		if (!event.isComposing) searchTimer = setTimeout(updateSearch, 250);
+	}
+	search.addEventListener('input', scheduleSearch);
+	search.addEventListener('compositionend', scheduleSearch);
 	search.addEventListener('keydown', event => {
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && !event.isComposing) {
 			clearTimeout(searchTimer);
 			updateSearch();
 		}

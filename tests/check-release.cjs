@@ -82,6 +82,14 @@ function fakeSdk() {
         window.delayed = () => done({ data: [{ ...track, title: 'Obsolete' }] });
         return;
       }
+      if (route === '/artist/3') {
+        window.sendArtist = () => done(artist);
+        return;
+      }
+      if (route === '/artist/3/albums') {
+        window.sendAlbums = () => done({ data: [album] });
+        return;
+      }
       if (route === '/search/artist') return done({ data: [artist] });
       if (route === '/search/album') return done({ data: [album] });
       if (route === '/user/me/playlists') return done({ data: [] });
@@ -140,6 +148,21 @@ async function checkPlayer(page, covers) {
   assert.equal(await page.locator('.link_track').textContent(), 'Song');
 
   await page.clock.install();
+  const ime = await page.context().newCDPSession(page);
+  await search.selectText();
+  await ime.send('Input.imeSetComposition', { text: '音', selectionStart: 1, selectionEnd: 1 });
+  await page.clock.fastForward(500);
+  assert.equal(await page.textContent('h1'), 'Search — new');
+  await ime.send('Input.insertText', { text: '音楽' });
+  await ime.detach();
+  await page.clock.fastForward(500);
+  await page.getByRole('heading', { name: 'Search — 音楽' }).waitFor();
+
+  await page.locator('.grid_list_small').getByRole('link', { name: 'Ace' }).click();
+  await page.waitForFunction(() => window.sendArtist && window.sendAlbums);
+  await page.evaluate(() => { window.sendAlbums(); window.sendArtist(); });
+  await page.getByRole('heading', { name: 'Ace' }).waitFor();
+  await page.locator('.grid_list').getByRole('link', { name: 'Moon' }).waitFor();
   await page.locator('a[href="#/favorites"]').click();
   await page.waitForFunction(() => !!window.expired);
   await page.clock.fastForward(11000);
@@ -192,6 +215,12 @@ async function checkSynth(page) {
   assert.equal(await page.locator('#percent').textContent(), '0%');
   await page.locator('#toggle').press('Enter');
   await page.getByRole('button', { name: 'Pause' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'toggle');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'toggle');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Pause' }).waitFor();
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
   for (const value of ['1', '2', '0']) {
     await page.selectOption('#loop', value);
@@ -206,6 +235,13 @@ async function checkControls(page, custom) {
   await audit(page);
   if (custom) {
     assert.deepEqual(await page.evaluate(() => window.loaded), [2962681, false]);
+    await page.fill('#query', 'old');
+    await page.locator('#query').press('Enter');
+    await page.fill('#query', '  ');
+    await page.locator('#query').press('Enter');
+    await page.evaluate(() => window.delayed());
+    assert.match(await page.textContent('#catalog'), /Enter an artist/);
+    assert.equal(await page.locator('#results button').count(), 0);
     await page.fill('#query', 'song & artist');
     await page.locator('#query').press('Enter');
     await page.locator('#results button').click();
