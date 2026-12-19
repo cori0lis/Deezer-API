@@ -36,7 +36,35 @@ Select **Search** to inspect the results in the browser console.
 [tools.js](basic-custom-player/lib/tools.js) contains both requests.
 
 **Favorite album** changes the signed-in user's library. Skip it for a read-only check.
-In Deezer Light, use a window wider than 860 pixels to see the search field.
+In Deezer Light, search on a phone or desktop. Each result group loads independently.
+If a request fails or takes over ten seconds, use the retry button for that group.
+Select a track. Tab to **Seek**. Use the arrow keys to move 5% or press Home or End.
+The slider reports elapsed time and total duration.
+
+## Check all four demos before release
+
+[The check](tests/check-release.cjs) runs the pages in headless Chromium with a mock SDK.
+All page requests stay local. The check verifies the app IDs and adjacent channel files.
+It also tests mobile playback controls, keyboard seeking, delayed callbacks, retries and deferred artwork.
+Use Node.js 22 or later. Install test dependencies outside the published directory.
+
+```sh
+deps=$(mktemp -d)
+npm install --prefix "$deps" playwright@1.66.1 axe-core@4.14.1
+"$deps/node_modules/.bin/playwright" install chromium
+NODE_PATH="$deps/node_modules" node tests/check-release.cjs --sample
+```
+
+For release, configure all four public IDs. Replace the URL below with the registered HTTPS site URL.
+Keep the trailing slash. Run these checks on the files to publish. Gitleaks must be on your path.
+
+```sh
+NODE_PATH="$deps/node_modules" node tests/check-release.cjs https://player.example.com/
+gitleaks dir --redact=100 --no-banner .
+```
+
+Release mode rejects the bundled sample IDs. Check the real site URL and app IDs against your
+Deezer registration separately. The mock cannot verify registration, account access or live playback.
 
 ## Credits
 

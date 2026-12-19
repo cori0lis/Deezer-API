@@ -13,7 +13,7 @@
 		<title>Deezer Light</title>
 	</head>
 <body class="app">
-	<div id="header">
+	<header id="header">
 		<div id="controls">
 			<div id="controls_inner">
 				<button class="ctn_btn sprite btn_prev" id="previous" aria-label="Previous" disabled></button>
@@ -30,8 +30,9 @@
 			</div>
 			<div id="times">
 				<span id="time_current" hidden>0:00</span>
+				<span hidden id="time_separator">of</span>
 				<span id="time_total" hidden>0:00</span>
-				<div id="slider" role="slider" aria-label="Seek" tabindex="0" aria-valuenow="0">
+				<div id="slider" role="slider" aria-label="Seek" tabindex="-1" aria-disabled="true" aria-valuenow="0" aria-valuetext="No track loaded">
 					<div id="progress"><div class="inline" id="progress_hand"></div></div>
 				</div>
 			</div>
@@ -44,20 +45,21 @@
 		<div id="cover">
 			<a id="cover_link" hidden><img width="80" height="80" class="inline" id="cover_image" alt="Current album"></a>
 		</div>
-	</div>
+	</header>
 
 	<div id="wrapper" class="layoutWrapper">
 		<main id="content">
-			<nav id="menu">
+			<nav id="menu" aria-label="Library">
 				<a href="#/playlists" class="link_tabs">My playlists</a>
 				<a href="#/albums" class="link_tabs">Albums</a>
 				<a href="#/artists" class="link_tabs">Artists</a>
 				<a href="#/favorites" class="link_tabs">Favorites</a>
 			</nav>
-			<div id="view" aria-live="polite">
+			<h1 id="page-title" tabindex="-1">Deezer Light</h1>
+			<div id="view">
 				<div class="loader"><div class="loader_content">Loading…</div></div>
 			</div>
-			<div class="clear"></div>
+
 		</main>
 	</div>
 

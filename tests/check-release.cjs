@@ -1,0 +1,224 @@
+// Exercise the actual browser bundles with intercepted HTTPS requests only.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+const axe = require('axe-core');
+
+const sample = process.argv[2] === '--sample';
+const root = new URL(sample ? 'https://player.example.test/examples/' : process.argv[2]);
+assert(
+  root.protocol === 'https:' &&
+    !root.username &&
+    !root.password &&
+    !root.search &&
+    !root.hash &&
+    root.pathname.endsWith('/'),
+  'Supply the registered HTTPS site URL with a trailing slash.',
+);
+const sdk = 'https://cdns-files.deezer.com/js/min/dz.js';
+
+function fakeSdk() {
+  const events = {};
+  const album = { id: 5, title: 'Moon', cover: 'https://covers.test/album' };
+  const artist = { id: 3, name: 'Ace' };
+  const track = { id: 42, title: 'Song', artist, album, duration: 120 };
+  let failArtist = true;
+  let stallFavorites = true;
+  window.DZ = {
+    init({ appId, channelUrl, player }) {
+      window.config = { appId, channelUrl };
+      player?.onload?.();
+    },
+    Event: {
+      subscribe(event, fn) {
+        events[event] = fn;
+        if (event === 'player_loaded') setTimeout(fn, 0);
+      },
+    },
+    getLoginStatus(fn) {
+      fn({ authResponse: true });
+    },
+    player: {
+      playAlbum() {},
+      playTracks(ids) {
+        if (ids[0] !== track.id) throw Error('Wrong track');
+        events.current_track({ track });
+        events.player_position([30, 120]);
+        events.player_play();
+      },
+      seek(percent) {
+        window.percent = percent;
+      },
+    },
+    api(request, done) {
+      const [route, query] = request.split('?');
+      if (route === '/user/me/albums') {
+        return done({
+          data: Array.from({ length: 80 }, (_, id) => ({
+            id: id + 1,
+            title: 'Album ' + id,
+            cover: 'https://covers.test/grid/' + id,
+          })),
+        });
+      }
+      if (route === '/user/me/tracks' && stallFavorites) {
+        stallFavorites = false;
+        window.expired = () => done({ data: [] });
+        return;
+      }
+      if (route === '/search/artist' && failArtist) {
+        failArtist = false;
+        return done({ error: true });
+      }
+      if (route === '/search' && query === 'q=old') {
+        window.delayed = () => done({ data: [{ ...track, title: 'Obsolete' }] });
+        return;
+      }
+      if (route === '/search/artist') return done({ data: [artist] });
+      if (route === '/search/album') return done({ data: [album] });
+      if (route === '/user/me/playlists') return done({ data: [] });
+      done({ data: [track] });
+    },
+  };
+}
+
+async function checkPlayer(page, covers) {
+  const search = page.getByRole('searchbox');
+  const seek = page.getByRole('slider');
+  const track = page.getByRole('button', { name: 'Song' });
+  const query = async (term) => {
+    await search.fill(term);
+    await search.press('Enter');
+    await page.getByRole('heading', { name: 'Search — ' + term }).waitFor();
+  };
+  await query('song');
+  await track.waitFor();
+  await page.locator('.grid_list_small').getByRole('link', { name: 'Moon' }).waitFor();
+  await page.getByRole('button', { name: 'Retry artists' }).click();
+  await page.locator('.grid_list_small').getByRole('link', { name: 'Ace' }).waitFor();
+  await track.click();
+  assert.equal(await seek.getAttribute('aria-valuetext'), '0:30 of 2:00');
+  const session = await page.context().newCDPSession(page);
+  for (const [key, percent, elapsed] of [
+    ['ArrowUp', 30, '0:36'],
+    ['ArrowDown', 25, '0:30'],
+    ['Home', 0, '0:00'],
+    ['End', 100, '2:00'],
+  ]) {
+    await seek.press(key);
+    assert.equal(await page.evaluate(() => window.percent), percent);
+    const { nodes } = await session.send('Accessibility.getFullAXTree');
+    const slider = nodes.find((node) => node.role.value === 'slider' && node.name.value === 'Seek');
+    assert.equal(slider.value.value, percent);
+    assert.equal(slider.description.value, elapsed + ' of 2:00');
+    assert.equal(await seek.getAttribute('aria-valuetext'), elapsed + ' of 2:00');
+  }
+  await session.detach();
+  await seek.click();
+  assert(Math.abs((await page.evaluate(() => window.percent)) - 50) < 1);
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert((await seek.isVisible()) && (await search.isVisible()));
+    await page.evaluate(axe.source);
+    assert.deepEqual(
+      await page.evaluate(async () => (await axe.run()).violations.map((v) => [v.id, v.nodes[0].target])),
+      [],
+    );
+  }
+  await query('old');
+  await query('new');
+  await page.evaluate(() => window.delayed());
+  assert.equal(await page.locator('.link_track').textContent(), 'Song');
+
+  await page.clock.install();
+  await page.locator('a[href="#/favorites"]').click();
+  await page.waitForFunction(() => !!window.expired);
+  await page.clock.fastForward(11000);
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await track.waitFor();
+  await page.evaluate(() => window.expired());
+  assert(await track.isVisible());
+
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.locator('a[href="#/albums"]').click();
+  const images = page.locator('.grid_list img');
+  await images.first().waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('.grid_list img')[1]?.naturalWidth);
+  const initial = covers.size;
+  assert(initial >= 2 && initial < 80);
+  for (let index = 0; index < 80; index += 8) {
+    await images.nth(index).scrollIntoViewIfNeeded();
+    await images.nth(index).evaluate((img) => img.decode());
+  }
+  await images.last().scrollIntoViewIfNeeded();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.grid_list img')].every((img) => img.naturalWidth),
+  );
+  assert.equal(covers.size, 80);
+  console.log('Search, partial failure, retries, stale callbacks, seek, reflow and axe passed.');
+  console.log('Grid covers fetched before scrolling:', initial, 'after:', covers.size);
+}
+
+async function check() {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage({ viewport: { width: 375, height: 700 }, serviceWorkers: 'block' });
+    const covers = new Set();
+    const errors = [];
+    page.setDefaultTimeout(5000);
+    page.on('pageerror', (error) => errors.push(error.name));
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.href === sdk)
+        return route.fulfill({ contentType: 'text/javascript', body: '(' + fakeSdk + ')()' });
+      if (url.origin === 'https://covers.test') {
+        if (url.pathname.startsWith('/grid/')) covers.add(url.pathname);
+        return route.fulfill({ path: path.join(__dirname, '../deezer-light/img/sprite.png') });
+      }
+      if (url.origin !== root.origin || !url.pathname.startsWith(root.pathname)) return route.abort();
+      const file = path.join(__dirname, '..', url.pathname.slice(root.pathname.length));
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return route.abort();
+      if (sample && file.endsWith('basic-custom-player/index.html')) {
+        return route.fulfill({
+          contentType: 'text/html',
+          body: fs.readFileSync(file, 'utf8').replace('YOUR_APP_ID', '123456'),
+        });
+      }
+      return route.fulfill({ path: file });
+    });
+    for (const file of [
+      'player_basic.html',
+      'player_invisible.html',
+      'basic-custom-player/index.html',
+      'deezer-light/index.html',
+    ]) {
+      const url = new URL(file, root);
+      await page.goto(url.href);
+      const { appId, channelUrl } = await page.evaluate(() => window.config);
+      assert(
+        /^[1-9]\d*$/.test(appId) && (sample || !['8', '118825'].includes(String(appId))),
+        file + ': configure your public app ID',
+      );
+      assert.equal(channelUrl, new URL('channel.html', url).href);
+      assert(
+        await page.evaluate(async (sdk) => {
+          const response = await fetch(window.config.channelUrl);
+          const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+          return response.ok && html.querySelector('script')?.src === sdk;
+        }, sdk),
+        file + ': check channel.html',
+      );
+      console.log(file, 'public ID and channel path OK');
+    }
+    await checkPlayer(page, covers);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+}
+check().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
