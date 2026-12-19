@@ -1,10 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-	<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jquery/1/jquery.min.js"></script>
-	<script type="text/javascript" src="https://ajax.googleapis.com/ajax/libs/jqueryui/1.8.16/jquery-ui.min.js"></script>
 
-		<script type="text/javascript" src="http://cdn-files.deezer.com/js/min/dz.js"></script>
+		<script type="text/javascript" src="https://cdns-files.deezer.com/js/min/dz.js"></script>
 
 	
 	<style type="text/css">
@@ -34,43 +32,42 @@
 <div id="slider_seek" class="progressbarplay" style="">
   <div class="bar" style="width: 0%;"></div>
 </div>
+<br/>Event log
+<pre id="event_listener" style="height:100px;overflow:auto;"></pre>
 <script>
-	$(document).ready(function(){
-		$("#controlers input").attr('disabled', true);
-		$("#slider_seek").click(function(evt,arg){
-			var left = evt.offsetX;
-			console.log(evt.offsetX, $(this).width(), evt.offsetX/$(this).width());
-			DZ.player.seek((evt.offsetX/$(this).width()) * 100);
-		});
+	const controls = document.querySelectorAll('#controlers input');
+	const slider = document.getElementById('slider_seek');
+	controls.forEach(input => { input.disabled = true; });
+	slider.addEventListener('click', event => {
+		const bounds = slider.getBoundingClientRect();
+		if (bounds.width) DZ.player.seek(100 * (event.clientX - bounds.left) / bounds.width);
 	});
-	function event_listener_append() {
-		var pre = document.getElementById('event_listener');
-		var line = [];
-		for (var i = 0; i < arguments.length; i++) {
-			line.push(arguments[i]);
-		}
-		pre.innerHTML += line.join(' ') + "\n";
+
+	function event_listener_append(...values) {
+		const log = document.getElementById('event_listener');
+		log.appendChild(document.createTextNode(values.join(' ') + "\n"));
+		if (log.childNodes.length > 200) log.removeChild(log.firstChild);
 	}
+
 	function onPlayerLoaded() {
-		$("#controlers input").attr('disabled', false);
+		controls.forEach(input => { input.disabled = false; });
 		event_listener_append('player_loaded');
 		DZ.Event.subscribe('current_track', function(arg){
 			event_listener_append('current_track', arg.index, arg.track.title, arg.track.album.title);
 		});
 		DZ.Event.subscribe('player_position', function(arg){
 			event_listener_append('position', arg[0], arg[1]);
-			$("#slider_seek").find('.bar').css('width', (100*arg[0]/arg[1]) + '%');
+			if (arg[1] > 0) slider.querySelector('.bar').style.width = (100 * arg[0] / arg[1]) + '%';
 		});
 	}
 	DZ.init({
 		appId  : '8',
-		channelUrl : 'http://developers.deezer.com/examples/channel.php',
+		channelUrl : new URL('channel.html', window.location.href).href,
 		player : {
 			onload : onPlayerLoaded
 		}
 	});
 </script><br/>
-event_listener : <br/>
-<pre id="event_listener" style="height:100px;overflow:auto;"></pre>
+
 </body>
 </html>

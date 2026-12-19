@@ -5,15 +5,15 @@
 	<head>
 		<meta name="viewport" content="width=device-width" />
 		<link href="" rel="stylesheet" type="text/css" />
-		<link rel="shortcut icon" href="http://www.deezer.com/favicon.ico" type="image/x-icon" />
-		<link rel="icon" href="http://www.deezer.com/favicon.ico" type="image/x-icon" />
+		<link rel="shortcut icon" href="https://www.deezer.com/favicon.ico" type="image/x-icon" />
+		<link rel="icon" href="https://www.deezer.com/favicon.ico" type="image/x-icon" />
 		<link href="styles.css" rel="stylesheet">
 		<link href="img/sprite.css" rel="stylesheet">
 
 		<title ng-bind="$root.title">Deezer Light</title>
 
-		<script src="http://ajax.aspnetcdn.com/ajax/jquery/jquery-1.8.3.min.js"></script>
-		<script src="https://ajax.googleapis.com/ajax/libs/angularjs/1.0.7/angular.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/angular@1.8.3/angular.min.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/angular-route@1.8.3/angular-route.min.js"></script>
 		<script src="controllers.js"></script>
 	</head>
 
@@ -74,7 +74,7 @@
 			<div ng-show="view == 'playlists'">
 				<div ng-repeat="playlist in playlists" class="inline grid_list">
 					<a href="#/playlist/{{playlist.id}}">
-						<img class="cover" src="{{playlist.picture}}?size=big" width="160" height="160">
+						<img class="cover" ng-src="{{playlist.picture}}?size=big" width="160" height="160">
 						<div class="grid_title">{{playlist.title}}</div>
 					</a>
 				</div>
@@ -83,7 +83,7 @@
 
 			<div ng-show="view == 'playlist'">
 				<div class="album_cover_view">
-					<img src="{{playlist.picture}}?size=big" width="100%" height="100%">
+					<img ng-src="{{playlist.picture}}?size=big" width="100%" height="100%">
 					<h3>{{playlist.title}}</h3>
 				</div>
 
@@ -101,7 +101,7 @@
 			<div ng-show="view == 'albums'">
 				<div ng-repeat="album in albums" class="inline grid_list">
 					<a href="#/album/{{album.id}}">
-						<img class="cover" src="{{album.cover}}?size=big" width="160" height="160">
+						<img class="cover" ng-src="{{album.cover}}?size=big" width="160" height="160">
 						<div class="grid_title">{{album.title}}</div>
 					</a>
 				</div>
@@ -110,7 +110,7 @@
 
 			<div ng-show="view == 'album'" class="playlists">
 				<div class="album_cover_view">
-					<img src="{{album.cover}}?size=big" width="100%" height="100%">
+					<img ng-src="{{album.cover}}?size=big" width="100%" height="100%">
 					<h3>{{album.title}}</h3>
 					<h4>{{album.artist.name}}</h4>
 				</div>
@@ -129,7 +129,7 @@
 			<div ng-show="view == 'artists'">
 				<div ng-repeat="artist in artists" class="inline grid_list">
 					<a href="#/artist/{{artist.id}}">
-						<img class="cover" src="{{artist.picture}}?size=big" width="160" height="160">
+						<img class="cover" ng-src="{{artist.picture}}?size=big" width="160" height="160">
 						<div class="grid_title">{{artist.name}}</div>
 					</a>
 				</div>
@@ -140,7 +140,7 @@
 				<h3>{{artist.name}}</h3>
 				<div ng-repeat="album in albums" class="inline grid_list">
 					<a href="#/album/{{album.id}}">
-						<img class="cover" src="{{album.cover}}?size=big" width="160" height="160">
+						<img class="cover" ng-src="{{album.cover}}?size=big" width="160" height="160">
 						<div class="grid_title">{{album.title}}</div>
 					</a>
 				</div>
@@ -176,14 +176,14 @@
 
 					<div ng-repeat="artist in search_artists" class="grid_list_small">
 						<a href="#/artist/{{artist.id}}">
-							<img src="{{artist.picture}}" width="120" height="120">
+							<img ng-src="{{artist.picture}}" width="120" height="120">
 							<div class="grid_title">{{artist.name}}</div>
 						</a>
 					</div>
 
 					<div ng-repeat="album in search_albums" class="grid_list_small">
 						<a href="#/album/{{album.id}}">
-							<img src="{{album.cover}}" width="120" height="120">
+							<img ng-src="{{album.cover}}" width="120" height="120">
 							<div class="grid_title">{{album.title}}</div>
 						</a>
 					</div>
@@ -196,7 +196,7 @@
 	</div>
 
 	<div id="dz-root"></div>
-	<script src="http://cdn-files.deezer.com/js/min/dz.js"></script>
+	<script src="https://cdns-files.deezer.com/js/min/dz.js"></script>
 
 </body>
 </html>
