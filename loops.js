@@ -21,16 +21,28 @@ function render(piece) {
   const buffer = context.createBuffer(1, Math.round(32 * step * rate), rate);
   const samples = buffer.getChannelData(0);
 
+  // A repeated note has the same waveform. Keep full precision until mixing.
+  const notes = new Map();
   function note(index, midi, length, volume, drum = false) {
-    const start = Math.round(index * step * rate);
-    const frequency = 440 * 2 ** ((midi - 69) / 12);
-    const frames = Math.round(length * step * rate);
-    for (let i = 0; i < frames; i++) {
-      const t = i / rate;
-      const phase = 2 * Math.PI * frequency * t + (drum ? 13 * (1 - Math.exp(-50 * t)) : 0);
-      const decay = 1 - i / frames;
-      const envelope = Math.min(1, t * 225) * decay * decay * decay;
-      samples[(start + i) % samples.length] += volume * Math.sin(phase) * envelope;
+    const key = [midi, length, volume, drum].join(",");
+    let wave = notes.get(key);
+    if (!wave) {
+      const frequency = 440 * 2 ** ((midi - 69) / 12);
+      const frames = Math.round(length * step * rate);
+      wave = new Float64Array(frames);
+      for (let i = 0; i < frames; i++) {
+        const t = i / rate;
+        const phase = 2 * Math.PI * frequency * t + (drum ? 13 * (1 - Math.exp(-50 * t)) : 0);
+        const decay = 1 - i / frames;
+        const envelope = Math.min(1, t * 225) * decay * decay * decay;
+        wave[i] = volume * Math.sin(phase) * envelope;
+      }
+      notes.set(key, wave);
+    }
+    let position = Math.round(index * step * rate) % samples.length;
+    for (let i = 0; i < wave.length; i++) {
+      samples[position++] += wave[i];
+      if (position === samples.length) position = 0;
     }
   }
 
