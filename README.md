@@ -1,16 +1,45 @@
-![Deezer](https://cdns-files.deezer.com/img/press/new_logo_white.jpg "Deezer")
-=============
+# Deezer player examples
 
+Four browser demos use the Deezer JavaScript SDK. Start with **Basic Custom Player** to see how a catalog request works. Open **Deezer Light** to explore a music library.
 
-Samples for the Deezer Javascript SDK
+| Example | What to try | Where to set the public app ID |
+| --- | --- | --- |
+| [Basic Custom Player](basic-custom-player/index.html) | Request an album cover or search the catalog. | Replace `YOUR_APP_ID` in the page. |
+| [Deezer Light](deezer-light/index.html) | Browse playlists, albums, artists and favorites after sign-in. | Set `APP_ID` in [controllers.js](deezer-light/controllers.js). |
+| [Basic player](player_basic.html) | Try the album, radio and volume controls. Watch the playback events. | Change `appId` in the page. |
+| [Invisible player](player_invisible.html) | Control playback with the page buttons and seek bar. | Change `appId` in the page. |
 
-Full documentation is available on Deezer Developers website: https://developers.deezer.com/sdk/javascript
+## Run a demo
 
-###  Basic Custom Player
-This sample provides a very simple example of a custom Deezer player using the Javascript SDK.
-You'll also find sample API requests such as searchings for artists, retrieving an album cover, etc.
+The examples use static HTML, CSS and JavaScript. They need no package installation. The root has no index page.
 
-###  Deezer Light
-Made during a hackathon, this project show you how to use the Javascript SDK to build mini Deezer
-thanks to the generous API. It uses native JavaScript and is inspired by [Bluroon](https://goo.gl/PVfSQB).
-Serve each example over HTTPS with your registered application ID. Each page uses the channel.html file in its own directory. Keep application secrets off the client.
+For a **layout preview**, run this command from the repository root with Python 3.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [Basic Custom Player](http://127.0.0.1:8000/basic-custom-player/) or [Deezer Light](http://127.0.0.1:8000/deezer-light/).
+The pages request the SDK from Deezer. A local HTTP preview only checks that the files load.
+
+For **live playback and sign-in**, use an HTTPS site that matches your Deezer app registration.
+
+1. Set your own public app ID in the selected demo. Keep application secrets out of the browser.
+2. Serve the repository with its directory structure intact.
+3. Check that the selected page can load its adjacent `channel.html` file.
+4. Open the example on the registered site. SDK availability and account access can limit playback.
+
+## Check the catalog request
+
+In Basic Custom Player, select **Get album cover**. A successful response displays the preview image.
+Select **Search** to inspect the results in the browser console.
+[tools.js](basic-custom-player/lib/tools.js) contains both requests.
+
+**Favorite album** changes the signed-in user's library. Skip it for a read-only check.
+In Deezer Light, use a window wider than 860 pixels to see the search field.
+
+## Credits
+
+The [Deezer JavaScript SDK](https://developers.deezer.com/sdk/javascript) powers the examples.
+Deezer Light began as a hackathon project inspired by [Bluroon](https://goo.gl/PVfSQB).
+Its source files credit Vladimir Kosmala at Deezer and include an Apache license notice.
