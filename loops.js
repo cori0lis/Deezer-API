@@ -28,7 +28,8 @@ function render(piece) {
     for (let i = 0; i < frames; i++) {
       const t = i / rate;
       const phase = 2 * Math.PI * frequency * t + (drum ? 13 * (1 - Math.exp(-50 * t)) : 0);
-      const envelope = Math.min(1, t * 225) * (1 - i / frames) ** 3;
+      const decay = 1 - i / frames;
+      const envelope = Math.min(1, t * 225) * decay * decay * decay;
       samples[(start + i) % samples.length] += volume * Math.sin(phase) * envelope;
     }
   }
@@ -55,7 +56,10 @@ function volume() {
 
 function selectLoop() {
   const next = context.createBufferSource();
-  next.buffer = render(pieces[loop.selectedIndex]);
+  // Keep one buffer per played loop, about 2.75 MiB for all three.
+  const piece = pieces[loop.selectedIndex];
+  piece.buffer ??= render(piece);
+  next.buffer = piece.buffer;
   next.loop = true;
   next.connect(gain);
   if (source) {

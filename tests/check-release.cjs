@@ -222,10 +222,13 @@ async function checkSynth(page) {
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Pause' }).waitFor();
   assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+  const firstLoop = await page.evaluateHandle(() => source.buffer);
   for (const value of ['1', '2', '0']) {
     await page.selectOption('#loop', value);
     assert.equal(await page.evaluate(() => source.buffer.getChannelData(0).some(sample => sample !== 0)), true);
   }
+  assert(await page.evaluate(first => source.buffer === first, firstLoop));
+  await firstLoop.dispose();
   await page.locator('#toggle').press('Space');
   await page.getByRole('button', { name: 'Play' }).waitFor();
   await audit(page);
