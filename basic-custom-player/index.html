@@ -61,12 +61,20 @@
     </section>
     <section>
       <h2>Your library</h2>
-      <p>Signing in requests permission to manage your library. Save the featured album (2962681) only if you want to add it to your Deezer account.</p>
+      <p>Signing in requests permission to manage your library. Review the featured album before saving. Search results do not change this album.</p>
       <div class="controls">
         <button id="login" data-sdk disabled>Sign in with Deezer</button>
-        <button id="favorite" data-sdk disabled>Favorite album</button>
+        <button id="favorite" aria-haspopup="dialog" data-sdk disabled>Review featured album</button>
       </div>
       <p id="library" role="status"></p>
+      <dialog id="review" aria-labelledby="question" aria-describedby="album">
+        <h2 id="question">Save this album to your library?</h2>
+        <p id="album"></p>
+        <div class="controls">
+          <button id="cancel" autofocus>Cancel</button>
+          <button id="confirm" class="primary">Save album</button>
+        </div>
+      </dialog>
     </section>
   </main>
 </body>

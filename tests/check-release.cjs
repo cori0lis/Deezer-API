@@ -23,6 +23,7 @@ function fakeSdk() {
   const album = { id: 5, title: 'Moon', cover: 'https://covers.test/album' };
   const artist = { id: 3, name: 'Ace' };
   const track = { id: 42, title: 'Song', artist, album, duration: 120 };
+  window.saves = [];
   let failArtist = true;
   let stallFavorites = true;
   window.DZ = {
@@ -36,8 +37,15 @@ function fakeSdk() {
         if (event === 'player_loaded') setTimeout(fn, 0);
       },
     },
+    login(fn) {
+      window.lateLogin = () => fn({ authResponse: true });
+    },
     getLoginStatus(fn) {
-      fn({ authResponse: true });
+      if (window.stallAccess) {
+        window.lateAccess = () => fn({ authResponse: { accessToken: 'fixture' } });
+        return;
+      }
+      fn({ authResponse: window.signedIn ? { accessToken: 'fixture' } : true });
     },
     player: {
       playAlbum(albumId, play = true) {
@@ -57,9 +65,17 @@ function fakeSdk() {
         window.percent = percent;
       },
     },
-    api(request, done) {
+    api(request, done, data, complete) {
       const [route, query] = request.split('?');
-      if (route === '/album/2962681') return done(album);
+      if (route === '/album/2962681') {
+        return done({ ...album, id: window.mismatch ? 5 : 2962681, title: 'Featured', artist });
+      }
+      if (route === '/user/me/albums' && done === 'POST') {
+        window.saves.push(data.album_id);
+        if (window.stallSave) window.lateSave = () => complete({ error: true });
+        else complete(true);
+        return;
+      }
       if (route === '/user/me/albums') {
         return done({
           data: Array.from({ length: 80 }, (_, id) => ({
@@ -251,8 +267,56 @@ async function checkControls(page, custom) {
     assert.match(await page.locator('#status').textContent(), /Song/);
     await page.locator('#cover').click();
     await page.locator('#preview').waitFor();
-    await page.locator('#favorite').click();
-    assert.match(await page.locator('#library').textContent(), /Sign in/);
+    await page.clock.install();
+    const press = id => page.locator('#' + id).press('Enter');
+    const status = () => page.textContent('#library');
+    const focus = () => page.evaluate(() => document.activeElement.id);
+    await press('favorite');
+    assert.equal(await focus(), 'cancel');
+    assert.equal(await page.textContent('#album'), 'Featured by Ace');
+    await audit(page);
+    await page.keyboard.press('Escape');
+    assert.equal(await focus(), 'favorite');
+    await press('favorite');
+    await press('cancel');
+    assert.equal(await focus(), 'favorite');
+    assert.deepEqual(await page.evaluate(() => window.saves), []);
+    await page.evaluate(() => { window.mismatch = true; });
+    await press('favorite');
+    assert.match(await status(), /Could not verify/);
+    await page.evaluate(() => { window.mismatch = false; });
+    await press('favorite');
+    await press('confirm');
+    assert.match(await status(), /Sign in/);
+    await press('login');
+    await page.clock.fastForward(10000);
+    assert.equal(await focus(), 'login');
+    assert.match(await status(), /timed out/);
+    await page.evaluate(() => { window.stallAccess = true; });
+    await press('favorite');
+    await press('confirm');
+    await page.clock.fastForward(10000);
+    assert.match(await status(), /timed out/);
+    assert.equal(await focus(), 'favorite');
+    await page.evaluate(() => {
+      window.stallAccess = false;
+      window.signedIn = window.stallSave = true;
+    });
+    await press('favorite');
+    await press('confirm');
+    await page.keyboard.press('Enter');
+    assert.equal(await status(), 'Saving…');
+    await page.clock.fastForward(10000);
+    assert.match(await status(), /Check your library/);
+    assert.equal(await focus(), 'favorite');
+    assert.deepEqual(await page.evaluate(() => window.saves), [2962681]);
+    await page.evaluate(() => { window.stallSave = false; });
+    await press('favorite');
+    await press('confirm');
+    await page.evaluate(() => { window.lateLogin(); window.lateAccess(); window.lateSave(); });
+    assert.equal(await status(), 'Album saved.');
+    assert.deepEqual(await page.evaluate(() => window.saves), [2962681, 2962681]);
+    console.log('Album review, keyboard cancel, sign-in, access and save timeouts passed.');
   } else {
     await page.getByRole('button', { name: 'Play Discovery' }).click();
     assert.deepEqual(await page.evaluate(() => window.loaded), [302127, true]);

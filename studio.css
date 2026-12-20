@@ -156,6 +156,9 @@ input[type=range] { accent-color: var(--accent); padding: 0; width: auto; min-he
 .example #results button:hover { color: var(--lilac) }
 .example #results button::before { content: "▶" / ""; margin-right: .8rem; color: var(--accent) }
 .example #preview { display: block; width: min(100%, 14rem); height: auto; margin: 1rem 0; border-radius: .65rem }
+#review { color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 1rem; padding: 1.5rem; width: min(30rem, 92vw) }
+#review::backdrop { background: #08050dcc }
+button[aria-disabled=true] { cursor: default; opacity: .7 }
 .example #preview[hidden] { display: none }
 .example [role=status] { color: var(--lilac) }
 .example [role=status]:not(:empty) { margin-top: .75rem }

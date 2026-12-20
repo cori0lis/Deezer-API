@@ -85,32 +85,107 @@
     });
   });
 
-  byId("login").addEventListener("click", () => {
-    DZ.login(response => {
-      library.textContent = response?.authResponse ? "Signed in." : "Sign-in cancelled.";
-    }, { perms: "manage_library" });
+  const login = byId("login");
+  const favorite = byId("favorite");
+  const review = byId("review");
+  const unknown = "Save unconfirmed. Check your library before trying again.";
+  let pending = false;
+  let saved = false;
+
+  // Bound each action to ten seconds, including the access check and any write.
+  // Never send a write after its user action has timed out.
+  function run(message, start) {
+    if (pending || review.open) return;
+    pending = true;
+    login.setAttribute("aria-disabled", "true");
+    favorite.setAttribute("aria-disabled", "true");
+    library.textContent = message;
+    let active = true;
+    let saving = false;
+    const timer = setTimeout(() => finish(saving ? unknown : "Request timed out. Try again."), 10000);
+
+    function finish(result) {
+      if (!active) return;
+      clearTimeout(timer);
+      active = pending = false;
+      login.removeAttribute("aria-disabled");
+      if (!saved) favorite.removeAttribute("aria-disabled");
+      library.textContent = result;
+    }
+
+    function once(callback) {
+      let called = false;
+      return response => {
+        if (!active || called) return;
+        called = true;
+        try {
+          callback(response);
+        } catch {
+          finish(saving ? unknown : "Library unavailable. Try again.");
+        }
+      };
+    }
+
+    once(() => start(finish, once, () => {
+      saving = true;
+      library.textContent = "Saving…";
+    }))();
+  }
+
+  login.addEventListener("click", () => {
+    run("Signing in…", (finish, once) => {
+      DZ.login(once(response => {
+        if (response?.authResponse) saved = false;
+        finish(response?.authResponse ? "Signed in." : "Sign-in cancelled.");
+      }), { perms: "manage_library" });
+    });
   });
 
-  const favorite = byId("favorite");
   favorite.addEventListener("click", () => {
-    favorite.disabled = true;
-    library.textContent = "Checking access…";
-    DZ.getLoginStatus(response => {
-      const token = response?.authResponse?.accessToken;
-      if (!token) {
-        favorite.disabled = false;
-        library.textContent = "Sign in before saving an album.";
-        return;
-      }
-      library.textContent = "Saving…";
-      DZ.api("/user/me/albums", "POST", {
-        album_id: album,
-        access_token: token,
-      }, result => {
-        const saved = result && !result.error;
-        library.textContent = saved ? "Album saved." : "Could not save this album.";
-        favorite.disabled = Boolean(saved);
-      });
+    if (saved) return;
+    run("Loading the featured album…", (finish, once) => {
+      DZ.api("/album/" + album, once(response => {
+        const title = response?.title;
+        const artist = response?.artist?.name;
+        if (response?.error || String(response?.id) !== String(album) ||
+            typeof title !== "string" || !title.trim() || typeof artist !== "string" || !artist.trim()) {
+          return finish("Could not verify the featured album. Try again.");
+        }
+        byId("album").textContent = title + " by " + artist;
+        review.showModal();
+        finish("");
+      }));
+    });
+  });
+
+  function cancel() {
+    review.close();
+    favorite.focus();
+    library.textContent = "Save cancelled.";
+  }
+  byId("cancel").addEventListener("click", cancel);
+  review.addEventListener("cancel", event => {
+    event.preventDefault();
+    cancel();
+  });
+
+  byId("confirm").addEventListener("click", () => {
+    if (!review.open || saved) return;
+    review.close();
+    favorite.focus();
+    run("Checking access…", (finish, once, markSaving) => {
+      DZ.getLoginStatus(once(response => {
+        const token = response?.authResponse?.accessToken;
+        if (!token) return finish("Sign in before saving an album.");
+        markSaving();
+        DZ.api("/user/me/albums", "POST", {
+          album_id: album,
+          access_token: token,
+        }, once(result => {
+          saved = Boolean(result && !result.error);
+          finish(saved ? "Album saved." : "Could not save this album.");
+        }));
+      }));
     });
   });
 })();

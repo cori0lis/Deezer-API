@@ -40,7 +40,8 @@ In Basic Custom Player, select **Get album cover**. A successful response displa
 Enter an artist or track. Select **Search** and choose a result to play it.
 [tools.js](basic-custom-player/lib/tools.js) contains both requests.
 
-**Favorite album** changes the signed-in user's library. Skip it for a read-only check.
+**Review featured album** shows the title and artist. **Save album** changes the signed-in user's library.
+Use **Cancel** for a read-only check. If a save times out, check your library before you retry.
 In Deezer Light, search on a phone or desktop. Each result group loads independently.
 If a request fails or takes over ten seconds, use the retry button for that group.
 Select a track. Tab to **Seek**. Use the arrow keys to move 5% or press Home or End.
@@ -76,3 +77,15 @@ Deezer registration separately. The mock cannot verify registration, account acc
 The [Deezer JavaScript SDK](https://developers.deezer.com/sdk/javascript) powers the examples.
 Deezer Light began as a hackathon project inspired by [Bluroon](https://goo.gl/PVfSQB).
 Its source files credit Vladimir Kosmala at Deezer and include an Apache license notice.
+
+## Check first playback
+
+Install Chromium and WebKit in the same Playwright environment as the release check.
+Save a trusted reference version outside the site. Run on an idle machine.
+
+    git show d2999136:loops.js > "$deps/reference.js"
+    NODE_PATH="$deps/node_modules" node tests/check-playback.cjs "$deps/reference.js"
+
+The test alternates 15 fresh pages per version in each engine. It measures the first click through
+audio scheduling. It mutes playback in the page and compares all three mono buffers within that engine.
+It fails on a sample change or a median slowdown over 20 percent.
