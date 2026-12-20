@@ -3,6 +3,7 @@
 [Listening Room](index.html) plays three original loops with Web Audio. Choose a loop and press **Play**.
 Your browser generates the audio locally. The home page makes no requests to external services.
 Turn on reduced motion to keep the record label still.
+If audio does not respond within ten seconds, check the browser’s sound permissions and try **Play** again.
 
 Four linked demos use the Deezer JavaScript SDK. Open **Basic Custom Player** to try catalog requests.
 Open **Deezer Light** to explore a music library.

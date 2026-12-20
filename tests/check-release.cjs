@@ -248,6 +248,32 @@ async function checkSynth(page) {
   await page.locator('#toggle').press('Space');
   await page.getByRole('button', { name: 'Play' }).waitFor();
   await audit(page);
+
+  // Simulate a resume request that outlives the player's deadline.
+  await page.clock.install();
+  await page.evaluate(() => {
+    window.stalled = context;
+    window.attempts = 0;
+    context.resume = () => new Promise(resolve => {
+      window.attempts++;
+      window.finishResume = resolve;
+    });
+  });
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => window.attempts), 1);
+  await page.clock.fastForward(11000);
+  assert.match(await page.textContent('#feedback'), /try again/i);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'toggle');
+  assert(await page.locator('#toggle').isEnabled());
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Pause' }).waitFor();
+  await page.evaluate(() => window.finishResume());
+  assert.equal(await page.evaluate(() => window.stalled.state), 'closed');
+  assert.equal(await page.textContent('#feedback'), '');
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Play' }).waitFor();
+  console.log('Audio timeout, keyboard retry and late completion passed.');
 }
 
 async function checkControls(page, custom) {

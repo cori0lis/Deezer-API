@@ -84,13 +84,16 @@ function selectLoop() {
 }
 
 function syncState() {
-  const playing = context?.state === "running";
+  const playing = !!source && context?.state === "running";
   toggle.textContent = playing ? "Pause" : "Play";
   document.querySelector(".record").classList.toggle("playing", playing);
 }
 
 toggle.addEventListener("click", async () => {
-  toggle.disabled = true;
+  if (toggle.hasAttribute("aria-disabled")) return;
+  toggle.setAttribute("aria-disabled", "true");
+  const pause = context?.state === "running";
+  let timer;
   try {
     feedback.textContent = "";
     if (!context) {
@@ -99,22 +102,29 @@ toggle.addEventListener("click", async () => {
       gain = context.createGain();
       gain.gain.value = Number(level.value) / 100;
       gain.connect(context.destination);
-    } else if (context.state === "running") {
-      await context.suspend();
-      return;
     }
-    await context.resume();
-    if (current !== loop.selectedIndex) selectLoop();
+    // A browser can leave resume() pending while waiting for permission.
+    await Promise.race([
+      pause ? context.suspend() : context.resume(),
+      new Promise((_, reject) => { timer = setTimeout(reject, 10000); }),
+    ]);
+    if (!pause && current !== loop.selectedIndex) selectLoop();
   } catch {
-    feedback.textContent = "Audio could not start. Check sound permissions and try again.";
+    // A late completion must never start sound after a failed attempt.
+    gain?.disconnect();
+    context?.removeEventListener("statechange", syncState);
+    context?.close().catch(() => {});
+    context = gain = source = current = undefined;
+    feedback.textContent = "Audio is unavailable. Check sound permissions and try again.";
   } finally {
-    toggle.disabled = false;
+    clearTimeout(timer);
+    toggle.removeAttribute("aria-disabled");
     syncState();
   }
 });
 
 loop.addEventListener("change", () => {
-  if (context?.state === "running") selectLoop();
+  if (!toggle.hasAttribute("aria-disabled") && context?.state === "running") selectLoop();
 });
 level.addEventListener("input", volume);
 window.addEventListener("pagehide", () => context?.suspend());
