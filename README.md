@@ -48,6 +48,23 @@ If a request fails or takes over ten seconds, use the retry button for that grou
 Select a track. Tab to **Seek**. Use the arrow keys to move 5% or press Home or End.
 The slider reports elapsed time and total duration.
 
+## Explain the design
+
+**Deezer Light finds tracks and albums, but the artist request fails. Which controls still work?
+Why handle errors separately for each group?**
+
+<details>
+<summary>Check your reasoning</summary>
+
+Track buttons and album links remain available. In [showSearch](deezer-light/controllers.js), each group
+runs its own `load()` function. Each needs a status message and a retry action.
+A single error handler that clears the entire view would discard two useful results.
+
+Run the [sample check](tests/check-release.cjs) below. For the search `song`, expect the track
+**Song** and album **Moon** before the retry. **Retry artists** should add **Ace** to the artist results.
+
+</details>
+
 ## Check all four demos before release
 
 [The check](tests/check-release.cjs) runs the pages in headless Chromium with a mock SDK.
